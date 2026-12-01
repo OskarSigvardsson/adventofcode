@@ -1,32 +1,29 @@
-(use-modules (ice-9 rdelim)
-  (srfi srfi-69))
+(use-modules
+  (ice-9 textual-ports)
+  (srfi srfi-69)
+  (srfi srfi-1))
 
 (define (read-lines filename)
-  (call-with-input-file
-    filename
-    (lambda (port)
-      (let loop ([line (read-line port)]
-                 [acc '()])
-        (if (eof-object? line)
-          (reverse acc)
-          (loop (read-line port) (cons line acc)))))))
+  (string-split (call-with-input-file filename get-string-all) #\newline))
 
-; returns a list of pairs with (key . count) 
-(define (count entries)
-  (define hash (make-hash-table))
-  (let loop ([entries entries])
-    (cond
-      [(null? entries) (hash-table-fold hash (lambda (k v prev) (cons (cons k v) prev)) '())]
-      [else
-        (hash-table-update! hash (car entries) (lambda (v) (+ v 1)) (lambda () 0))
-        (loop (cdr entries))])))
+; returns a list of pairs with (key . count)
+(define (tally entries)
+  (let ([hash (make-hash-table)])
+    (for-each
+      (lambda (x) (hash-table-update!/default hash x (lambda (v) (+ v 1)) 0))
+      entries)
+    (hash-table->alist hash)))
 
-(define input (map string->number (read-lines "2026/inputs/day01-real.txt")))
+(define (score ns) (apply * (take ns 3)))
+
+(define input
+  (filter-map string->number (read-lines "2026/inputs/day01-real.txt")))
 
 (define sorted-ids
-  (map car (sort (count input) (lambda (a b) (> (cdr a) (cdr b))))))
+  (map car (sort (tally input) (lambda (a b) (> (cdr a) (cdr b))))))
 
-(define (score ns) (* (car ns) (cadr ns) (caddr ns)))
+(define part1 (score sorted-ids))
+(define part2 (score (reverse sorted-ids)))
 
-(format #t "Part 1: ~s\n" (score sorted-ids))
-(format #t "Part 2: ~s\n" (score (reverse sorted-ids)))
+(format #t "Part 1: ~a\n" part1)
+(format #t "Part 2: ~a\n" part2)
